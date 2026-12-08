@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repères statistiques de l'affectation</title>
+<style id="css">
+:root{
+  --ink:#1b1b1b; --muted:#5b6770; --line:#000; --bg:#e9edf1; --card:#fff;
+  --brand:#156082; --brand2:#0f9ed5; --navy:#002060;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--ink);background:var(--bg);font-size:12px;
+  -webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+/* ---------- barre d'outils (écran uniquement) ---------- */
+.bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;
+  padding:8px 14px;background:#fff;border-bottom:1px solid #cfd8df;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.bar label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.bar input,.bar select{font:inherit;padding:4px 6px;border:1px solid #b9c4cc;border-radius:5px;background:#fff}
+.bar input[type=number]{width:72px}
+.bar .sp{flex:1}
+.btn{font:inherit;font-weight:600;padding:6px 14px;border-radius:6px;border:1px solid var(--brand);
+  background:var(--brand);color:#fff;cursor:pointer}
+.btn:hover{background:#0f4c69}
+.btn.ghost{background:#fff;color:var(--brand)}
+.btn.ghost:hover{background:#eef6fa}
+.status{font-size:12px;color:var(--muted)}
+.status.err{color:#b00020;font-weight:600}
+details.diag{margin:10px 14px 0;background:#fff;border:1px solid #cfd8df;border-radius:6px;padding:6px 12px;font-size:12px}
+details.diag summary{cursor:pointer;font-weight:600;color:var(--brand)}
+details.diag ul{margin:6px 0 6px 18px;padding:0}
+details.diag code{background:#eef2f5;padding:0 4px;border-radius:3px}
+
+/* ---------- feuilles ---------- */
+.doc{padding:10px 14px 40px}
+.sheet{background:var(--card);margin:12px auto;padding:14px 16px 18px;box-shadow:0 1px 6px rgba(0,0,0,.18);
+  max-width:1400px}
+.titlebar{border:1px solid #6d6d6d;background:#c0c0c0;text-align:center;font-weight:700;font-size:13px;
+  padding:8px 10px;line-height:1.3;margin:0 0 14px;color:#222}
+.heads{margin:0 0 8px}
+.heads div{color:#2a6aa5;font-weight:700;font-size:14px;line-height:1.35}
+.heads div.u{text-decoration:underline}
+.tblwrap + .tblwrap{margin-top:18px}
+
+table.rep{border-collapse:collapse;width:100%;table-layout:auto;font-size:10px}
+table.rep th,table.rep td{border:1px solid #000;padding:2px 4px;vertical-align:middle}
+table.rep thead th{text-align:center;font-weight:700;font-size:10px;line-height:1.15}
+table.rep td{background:#fff}
+table.rep td.n{text-align:center;width:1%;white-space:nowrap;font-size:10px}
+table.rep td.lab{text-align:left;font-size:9.5px}
+table.rep td.narrow{width:1%;white-space:nowrap;text-align:center}
+table.rep tr{break-inside:avoid}
+table.rep tr.ft td{font-weight:700}
+table.rep td.flab{text-align:right}
+
+/* en-têtes - thème bleu */
+.t-blue th.lead{background:linear-gradient(#4a6ec7,#223f93);color:#fff}
+.t-blue th.neu{background:linear-gradient(#4a6ec7,#223f93);color:#fff}
+.t-blue th.c{background:#99ccff;color:#000}
+.t-blue th.a1{background:#007b7b;color:#fff}
+.t-blue th.a{background:#008c8c;color:#fff}
+.t-blue th.t2{background:#ccffff;color:#000}
+.t-blue th.t3{background:#b8f2f2;color:#000}
+.t-blue th.p{background:#003366;color:#fff}
+.t-blue th.pv{background:#003366;color:#fff}
+.t-blue th.pvj{background:#ccffcc;color:#000}
+.t-blue th.pvr{background:#33cccc;color:#000}
+.t-blue tr.ft td{background:#ddeeff}
+/* thème orange (second tableau) */
+.t-orange th.lead,.t-orange th.neu{background:#ffcc99;color:#000}
+.t-orange th.c{background:#ff9900;color:#000}
+.t-orange th.a1{background:#ff6600;color:#000}
+.t-orange th.a{background:#ff6600;color:#000}
+.t-orange th.t2,.t-orange th.t3{background:#ffff99;color:#000}
+.t-orange th.p{background:#800000;color:#fff}
+.t-orange th.pv{background:#800000;color:#fff}
+.t-orange th.pvj{background:#ccffcc;color:#000}
+.t-orange th.pvr{background:#33cccc;color:#000}
+.t-orange tr.ft td{background:#ffffcc}
+
+/* ---------- couverture / dernière page ---------- */
+.cover{position:relative;min-height:560px;display:flex;flex-direction:column;align-items:center;padding:20px 30px}
+.cover .logo{position:absolute;left:30px;top:20px;width:118px;height:auto}
+.cover .year{position:absolute;right:30px;top:24px;font-size:13px}
+.cover .banner{margin-top:120px;width:100%;background:#156082;color:#fff;text-align:center;
+  font-size:46px;line-height:1.15;padding:4px 10px 8px;font-weight:300}
+.cover h2{margin:32px 0 0;color:#156082;font-size:30px}
+.cover h3{margin:24px 0 0;color:#0f9ed5;font-size:26px;font-weight:300}
+.cover .for{margin-top:46px;font-size:15px;line-height:1.5}
+.cover .for ul{list-style:none;margin:6px 0 0;padding:0}
+.cover .for li:before{content:"-";display:inline-block;width:26px}
+.cover .svc{position:absolute;left:0;right:0;bottom:30px;text-align:center;color:#002060;font-size:12.5px;text-transform:uppercase}
+.back{min-height:420px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+  text-align:center;font-size:13px;line-height:1.6;padding:20px}
+.back p{margin:0 0 14px}
+.edit{outline:1px dashed #9db3c2;outline-offset:2px;min-width:120px;display:inline-block;padding:0 4px;cursor:text}
+.edit:focus{background:#fffbe0;outline-color:#d09a00}
+
+.empty{margin:60px auto;max-width:560px;text-align:center;color:var(--muted);font-size:14px;line-height:1.5}
+
+/* ---------- impression / export PDF ---------- */
+@page{size:A4 landscape;margin:10mm 10mm 14mm 10mm}
+@page :first{@bottom-center{content:none}}
+@page{@bottom-center{content:counter(page) "          rectorat de Bordeaux SRAIOLDS";font-size:8pt;color:#333;font-family:Arial,Helvetica,sans-serif}}
+@media print{
+  html,body{background:#fff}
+  .bar,details.diag,.noprint{display:none !important}
+  .doc{padding:0;zoom:1 !important}
+  .sheet{box-shadow:none;margin:0;padding:0;max-width:none;break-before:page}
+  .sheet.first{break-before:auto}
+  .titlebar{font-size:11pt;margin-bottom:8mm}
+  .heads div{font-size:11pt}
+  table.rep{font-size:7.4pt}
+  table.rep thead{display:table-header-group}
+  table.rep thead th{font-size:7.4pt}
+  table.rep td.n{font-size:7.4pt}
+  table.rep td.lab{font-size:7.2pt}
+  .tblwrap + .tblwrap{margin-top:7mm}
+  .cover{min-height:0;height:182mm;padding:0 6mm}
+  .cover .banner{margin-top:42mm;font-size:34pt}
+  .cover .logo{left:6mm;top:4mm}
+  .cover .year{right:6mm;top:6mm;font-size:10pt}
+  .cover .svc{bottom:6mm}
+  .back{min-height:0;height:180mm;padding:0;font-size:10pt}
+  .edit{outline:none}
+}
+</style>
+</head>
+<body>
+
+<div class="bar noprint" id="bar">
+  <label>Rentrée <input type="number" id="annee" min="2000" max="2100"></label>
+  <label>Aller à <select id="nav"></select></label>
+  <label>Zoom
+    <select id="zoom">
+      <option value="0.6">60 %</option><option value="0.75">75 %</option>
+      <option value="0.9">90 %</option><option value="1" selected>100 %</option>
+      <option value="1.25">125 %</option>
+    </select>
+  </label>
+  <span class="status" id="status">Chargement…</span>
+  <span class="sp"></span>
+  <button class="btn ghost" id="btnReload" title="Relire la table AFFECTATION">Actualiser</button>
+  <button class="btn" id="btnPdf" title="Ouvre la boîte d'impression : choisir « Enregistrer au format PDF »">Exporter en PDF</button>
+</div>
+
+<details class="diag noprint" id="diag" style="display:none"><summary>Diagnostic des données</summary><div id="diagBody"></div></details>
+
+<div class="doc" id="doc"></div>
+
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script>
+/* =====================================================================
+   WIDGET GRIST « Repères statistiques de l'affectation »
+   Chaque case de tableau correspond à une colonne de la table AFFECTATION.
+   Les noms ci-dessous sont ceux du modèle Word (ex. "LIB DEPT") ; la
+   correspondance avec les identifiants Grist (LIB_DEPT, ...) est tolérante
+   aux espaces, accents, majuscules et tirets bas.
+   ===================================================================== */
+
+/* ---------- 1. RÉGLAGES À ADAPTER ---------- */
+const CONFIG = {
+  table: 'AFFECTATION',
+  logo: 'data:image/png;base64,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',
+  /* Répartition des lignes entre les pages de la brochure.
+     Le modèle ne dit pas quelle colonne distingue public/privé, ministère ou niveau :
+     ces trois colonnes sont donc recherchées automatiquement (voir classify()).
+     Si besoin, forcer ici l'identifiant exact de la colonne. */
+  colMinistere: 'LIB MINISTERE',
+  colPublicPrive: ['CODE PUBPRIV', 'CODE PUBPRI', 'CODE PUBP', 'PUBPRIV', 'PUBLIC PRIVE', 'STATUT'],
+  colNiveau: ['NIVEAU', 'LIB NIVEAU', 'NIVEAU FORMATION', 'TYPE FORMATION', 'TYPE AFFECTATION'],
+  /* Format du taux d'attractivité : 'brut' (valeur de la colonne) ou 'pourcent' (×100 + %) */
+  formatTxAttract: 'brut',
+  /* Alias de colonnes (identifiants normalisés) */
+  alias: { CANDS_VX: ['CAND_TS_VX'], CAND_TS_VX: ['CANDS_VX'] },
+  rentree: new Date().getFullYear()
+};
+
+/* ---------- 2. OUTILS ---------- */
+const NORM = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const collator = new Intl.Collator('fr', {numeric: true, sensitivity: 'base'});
+const nfmt = new Intl.NumberFormat('fr-FR', {maximumFractionDigits: 2});
+
+let ROWS = [];          // lignes normalisées {NORMCOL: valeur}
+let KEYS = new Set();   // colonnes présentes
+const missing = new Set();
+
+function col(label) {                       // libellé du modèle -> clé de colonne existante (ou null)
+  const n = NORM(label);
+  if (KEYS.has(n)) return n;
+  for (const a of (CONFIG.alias[n] || [])) if (KEYS.has(a)) return a;
+  return null;
+}
+function firstCol(list) {
+  for (const l of [].concat(list)) { const c = col(l); if (c) return c; }
+  return null;
+}
+function get(r, label) {
+  const c = col(label);
+  if (!c) { missing.add(label); return null; }
+  return r[c];
+}
+function txt(v) {
+  if (v == null) return '';
+  if (Array.isArray(v)) return v.filter(x => x !== 'L').join(', ');
+  return String(v).trim();
+}
+function num(v) {
+  if (v == null || v === '') return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  const x = parseFloat(String(v).replace(/\s/g, '').replace(',', '.'));
+  return isFinite(x) ? x : null;
+}
+
+/* ---------- 3. CLASSEMENT DES LIGNES PAR PAGE ---------- */
+function classify(r) {
+  const minLib = txt(get2(r, CONFIG.colMinistere));
+  const min = /AGRI/i.test(minLib) ? 'AGRI' : 'MEN';
+
+  let pp = 'PU';
+  const ppv = NORM(txt(get2(r, CONFIG.colPublicPrive)));
+  if (ppv) pp = /^PR|PRIV/.test(ppv) ? 'PR' : 'PU';
+  else if (/PRIV/i.test(minLib)) pp = 'PR';
+
+  const has2gt = txt(get2(r, 'LIB Form 2GT det')) || txt(get2(r, 'LIB Form 2GT det 3'));
+  const t = NORM([get2(r, CONFIG.colNiveau), get2(r, 'LIB FILIERE'),
+                  get2(r, 'LIBELLE FILIERE REGROUPE'), get2(r, 'LIB FORMATION')].map(txt).join(' '));
+  let niv;
+  if (has2gt) niv = /CONTING/.test(t) ? '2GTC' : '2GT';
+  else if (/(^|_)1(ERE|RE)?_?.*TECHNO|1TECHNO/.test(t)) niv = '1TECH';
+  else if (/(^|_)1(ERE|RE)?_(ANNEE_)?(PRO|PROFESSIONNELLE)(_|$)|1PRO/.test(t) && !/CAP/.test(t)) niv = '1PRO';
+  else niv = '2PRO';
+  return {min, pp, niv};
+}
+function get2(r, labels) {                  // comme get() mais silencieux (colonnes facultatives)
+  const c = firstCol(labels);
+  return c ? r[c] : null;
+}
+const match = (c, k) => !k || (Array.isArray(k) ? k.includes(c) : c === k);
+
+/* ---------- 4. DÉFINITION DES COLONNES DE MESURES ---------- */
+const S1 = (t, cls, key) => ({t, cls, cols: [[null, key]]});
+const F3 = (t, cls, a, b, c) => ({t, cls, cols: [['F', a], ['G', b], ['Total', c]]});
+const CAPA = S1('Cap. acc.', 'neu', 'CAPACITE AFFECTATION');
+const TX = S1('tx attract', 'neu', 'TX ATTRACT');
+const CV1 = (t = 'Candidats v1') => F3(t, 'c', 'CAND V1 F', 'CAND V1 G', 'CAND V1');
+const CTS = (t = 'Candidats ts vx') => F3(t, 'c', 'CAND F', 'CAND G', 'CAND TS VX');
+const AV1 = () => S1('Admis v1', 'a1', 'ADMIS V1');
+const AD3 = (t = 'Admis') => F3(t, 'a', 'ADMIS F', 'ADMIS G', 'ADMIS');
+const PRE = () => F3('Présents', 'p', 'PRESENTS F', 'PRESENTS G', 'PRESENTS');
+
+const B = {
+  gtAcad: [CV1(), CTS(), AV1(), AD3(), PRE()],
+  gtEtab: (derog) => [CV1(), S1('Cands vx', 'c', 'CANDS VX'), AV1(), AD3(),
+                      ...(derog ? [S1('Admis voeu dérog.', 'a', 'ADMIS SUR VOEU DEROG')] : []), PRE()],
+  gtCont: [CAPA, CV1(), S1('Cands vx', 'c', 'CANDS VX'), AV1(), AD3(), PRE()],
+  agriGtEtab: [CAPA, CV1(), CTS('Candidats tous voeux'), AV1(), AD3(), PRE()],
+  pro: (tsF3, pv) => [CAPA, TX, CV1('Candidats v1 (Tour 1)'),
+      tsF3 ? CTS('Candidats ts vx (Tour 1)') : S1('Candidats ts vx (Tour 1)', 'c', 'CAND TS VX'),
+      S1('Admis v1 (Tour 1)', 'a1', 'ADMIS V1'), AD3('Admis (Tour 1)'),
+      S1('Admis (Tour 2)', 't2', 'ADMIS T2'), S1('Admis (Tour 3)', 't3', 'ADMIS T3'), PRE(),
+      ...(pv ? [S1('PV', 'pv', 'PV RENTREE')] : [])],
+  l1Acad: [CAPA, TX, CV1(), CTS(), F3('Admis v1', 'a1', 'ADMIS V1 F', 'ADMIS V1 G', 'ADMIS V1'), AD3(),
+           S1('PV juin', 'pvj', 'PV JUIN'), PRE(), S1('PV', 'pvr', 'PV RENTREE')],
+  l1FE: [CAPA, TX, S1('Cand v1', 'c', 'CAND V1'), S1('Cand ts vx', 'c', 'CAND TS VX'), AV1(), S1('Admis', 'a', 'ADMIS'),
+         S1('PV juin', 'pvj', 'PV JUIN'), PRE(), S1('PV', 'pvr', 'PV RENTREE')],
+  agri1Acad: [CAPA, TX, CV1(), CTS(), F3('Admis v1', 'a1', 'ADMIS V1 F', 'ADMIS V1 G', 'ADMIS V1'), AD3(),
+              S1('PV juin', 'pvj', 'PV JUIN')],
+  agri1FE: [CAPA, TX, S1('Cand v1', 'c', 'CAND V1'), CTS(), AV1(), AD3(), S1('PV juin', 'pvj', 'PV JUIN')]
+};
+
+/* colonnes de gauche */
+const L = {
+  dept: {h: 'Département', key: 'LIB DEPT', hide: true},
+  etab: {h: 'Etablissement', key: 'LIB ETAB', hide: true},
+  etabNoHide: {h: 'Etablissement', key: 'LIB ETAB'},
+  deptCode: {h: 'dept', key: 'CODE DEPT', narrow: true},
+  pubpriv: {h: 'sect', key: 'CODE PUBPRIV', narrow: true},
+  secteur: {h: 'Secteur', key: 'SECTEUR'},
+  secteurL: {h: 'secteur', key: 'SECTEUR'},
+  formFil: {h: 'Formation', key: 'LIB FILIERE', hide: true},
+  formForm: {h: 'Formation', key: 'LIB FORMATION', hide: true},
+  formFormNH: {h: 'Formation', key: 'LIB FORMATION'},
+  gt3: {h: 'Formation', key: 'LIB Form 2GT det 3'},
+  gt: {h: 'Formation', key: 'LIB Form 2GT det'}
+};
+
+/* ---------- 5. PAGES DE LA BROCHURE (dans l'ordre du modèle) ---------- */
+const PAGES = [];
+const page = (title, crit, sec, tables) => PAGES.push({title, crit, sec, tables});
+
+/* 2nde générale et technologique */
+page("BILAN ACADEMIQUE ET DEPARTEMENTAL DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (MEN PUBLIC)",
+  {min: 'MEN', pp: 'PU', niv: '2GT'}, [], [
+  {theme: 'blue', lead: [L.dept, L.gt3], group: 'LIB DEPT', foot: '@', bands: B.gtAcad},
+  {theme: 'orange', lead: [L.gt3], foot: 'Total 2NDE GT', bands: B.gtAcad}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (MEN PUBLIC)",
+  {min: 'MEN', pp: 'PU', niv: '2GT'}, ['LIB MINISTERE', 'LIB DEPT'], [
+  {theme: 'blue', lead: [L.etab, L.gt], foot: 'TOTAL', bands: B.gtEtab(true)}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE - FORMATIONS CONTINGENTEES (MEN PUBLIC)",
+  {min: 'MEN', pp: 'PU', niv: '2GTC'}, ['LIB MINISTERE', 'LIB FILIERE'], [
+  {theme: 'blue', lead: [L.dept, L.etab, L.gt], foot: 'TOTAL', bands: B.gtCont}]);
+page("BILAN ACADEMIQUE ET DEPARTEMENTAL DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (MEN PRIVE SOUS CONTRAT)",
+  {min: 'MEN', pp: 'PR', niv: ['2GT', '2GTC']}, ['LIB MINISTERE'], [
+  {theme: 'blue', lead: [L.dept, L.gt], group: 'LIB DEPT', foot: '@', bands: B.gtAcad},
+  {theme: 'orange', lead: [L.secteur], foot: 'Total 2NDE GT', bands: B.gtAcad}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (MEN PRIVE SOUS CONTRAT)",
+  {min: 'MEN', pp: 'PR', niv: ['2GT', '2GTC']}, ['LIB DEPT'], [
+  {theme: 'blue', lead: [L.etab, L.gt], foot: 'TOTAL', bands: B.gtEtab(false)}]);
+page("BILAN ACADEMIQUE ET DEPARTEMENTAL DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (AGRICOLE PUBLIC)",
+  {min: 'AGRI', pp: 'PU', niv: ['2GT', '2GTC']}, ['LIB MINISTERE'], [
+  {theme: 'blue', lead: [L.dept, {h: 'Formation', key: 'LIB FILIERE'}], group: 'LIB DEPT', foot: '@', bands: B.gtAcad}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (AGRICOLE PUBLIC)",
+  {min: 'AGRI', pp: 'PU', niv: ['2GT', '2GTC']}, ['LIB MINISTERE', 'LIB DEPT'], [
+  {theme: 'blue', lead: [L.etab, {h: 'Formation', key: 'LIB FILIERE'}], foot: 'Somme :', bands: B.agriGtEtab}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 2NDE GENERALE ET TECHNOLOGIQUE (AGRICOLE PRIVE)",
+  {min: 'AGRI', pp: 'PR', niv: ['2GT', '2GTC']}, ['LIB MINISTERE', 'LIB DEPT'], [
+  {theme: 'blue', lead: [L.etab, {h: 'Formation', key: 'LIB FORMATION'}], foot: 'Somme :', bands: B.agriGtEtab}]);
+
+/* 2nde professionnelle et 1ère année de CAP */
+function proPages(label, crit, tsF3, pvAcad, pvDet, withDept, publicLabel) {
+  const T = 'EN 2NDE PROFESSIONNELLE ET 1ERE ANNEE DE CAP (' + label + ')';
+  const acadTables = (pv) => [
+    {theme: 'blue', lead: [L.formFil, L.secteur], group: 'LIB FILIERE', foot: '@', bands: B.pro(tsF3, pv)},
+    {theme: 'orange', lead: [L.secteur], foot: s => 'Total ' + (s['LIBELLE FILIERE REGROUPE'] || ''), bands: B.pro(tsF3, pv)}];
+  page('BILAN ACADEMIQUE DE L\'AFFECTATION ' + T, crit, ['LIB MINISTERE', 'LIBELLE FILIERE REGROUPE'], acadTables(pvAcad));
+  if (withDept)
+    page('BILAN DEPARTEMENTAL DE L\'AFFECTATION ' + T, crit, ['LIB MINISTERE', 'LIBELLE FILIERE REGROUPE', 'LIB DEPT'], acadTables(pvAcad));
+  page('BILAN PAR FORMATION ET ETABLISSEMENT DE L\'AFFECTATION ' + T.replace(label, publicLabel || label), crit, ['LIB FILIERE', 'SECTEUR'], [
+    {theme: 'blue', lead: [L.formForm, L.deptCode, L.etabNoHide], group: 'LIB FORMATION', foot: '@', bands: B.pro(tsF3, pvDet)}]);
+  page('BILAN PAR ETABLISSEMENT ET FORMATION DE L\'AFFECTATION ' + T.replace(label, publicLabel || label), crit, ['LIB DEPT'], [
+    {theme: 'blue', lead: [L.etab, L.secteurL, L.formFormNH], group: 'LIB ETAB', foot: '@', bands: B.pro(tsF3, pvDet)}]);
+}
+proPages('MEN PUBLIC',  {min: 'MEN',  pp: 'PU', niv: '2PRO'}, false, true,  true,  true,  'PUBLIC');
+proPages('MEN PRIVE SOUS CONTRAT', {min: 'MEN', pp: 'PR', niv: '2PRO'}, true, true, true, true);
+proPages('AGRICOLE PUBLIC', {min: 'AGRI', pp: 'PU', niv: '2PRO'}, true, false, true, false);
+proPages('AGRICOLE PRIVE',  {min: 'AGRI', pp: 'PR', niv: '2PRO'}, true, false, true, false);
+
+/* 1ère professionnelle et 1ère technologique (MEN) */
+function l1Pages(niv, nivLabel) {
+  const crit = {min: 'MEN', pp: 'PU', niv};
+  const T = 'EN ' + nivLabel + ' (MEN PUBLIC)';
+  page("BILAN ACADEMIQUE DE L'AFFECTATION " + T, crit, ['LIB MINISTERE'], [
+    {theme: 'blue', lead: [L.formFil, L.secteur], group: 'LIB FILIERE', foot: '@', bands: B.l1Acad}]);
+  page("BILAN DEPARTEMENTAL DE L'AFFECTATION " + T, crit, ['LIB MINISTERE'], [
+    {theme: 'blue', lead: [L.dept, L.secteur], group: 'LIB DEPT', foot: '@', bands: B.l1Acad}]);
+  page("BILAN PAR FORMATION ET ETABLISSEMENT DE L'AFFECTATION " + T, crit, ['SECTEUR'], [
+    {theme: 'blue', lead: [L.formForm, L.deptCode, L.etabNoHide], group: 'LIB FORMATION', foot: '@', bands: B.l1FE}]);
+  page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION " + T, crit, ['LIB DEPT'], [
+    {theme: 'blue', lead: [L.etab, L.secteurL, L.formFormNH], group: 'LIB ETAB', foot: '@', bands: B.l1FE}]);
+}
+l1Pages('1PRO', '1ERE PROFESSIONNELLE');
+l1Pages('1TECH', '1ERE TECHNOLOGIQUE');
+
+/* 1ère professionnelle et technologique (agricole) */
+const critA1 = {min: 'AGRI', pp: null, niv: ['1PRO', '1TECH']};
+page("BILAN ACADEMIQUE DE L'AFFECTATION EN 1ERE PROFESSIONNELLE ET TECHNOLOGIQUE (AGRICOLE)", critA1, ['LIB MINISTERE'], [
+  {theme: 'blue', lead: [L.formFil, L.secteur], group: 'LIB FILIERE', foot: '@', bands: B.agri1Acad}]);
+page("BILAN PAR FORMATION ET ETABLISSEMENT DE L'AFFECTATION EN 1ERE PROFESSIONNELLE ET TECHNOLOGIQUE (AGRICOLE)", critA1, ['LIB FILIERE', 'SECTEUR'], [
+  {theme: 'blue', lead: [L.formForm, L.deptCode, L.pubpriv, L.etabNoHide], group: 'LIB FORMATION', foot: '@', bands: B.agri1FE}]);
+page("BILAN PAR ETABLISSEMENT ET FORMATION DE L'AFFECTATION EN 1ERE PROFESSIONNELLE ET TECHNOLOGIQUE (AGRICOLE)", critA1, ['LIB DEPT'], [
+  {theme: 'blue', lead: [L.etab, L.pubpriv, L.secteurL, L.formFormNH], group: 'LIB ETAB', foot: '@', bands: B.agri1FE}]);
+
+/* ---------- 6. MOTEUR : AGRÉGATION + HTML ---------- */
+const leaves = bands => bands.flatMap(b => b.cols.map(c => c[1]));
+
+function aggregate(rows, keys) {            // somme des mesures ; taux d'attractivité pondéré par la capacité
+  const out = {n: 0};
+  for (const k of keys) out[k] = null;
+  let txNum = 0, txDen = 0, txPlain = 0, txCount = 0;
+  for (const r of rows) {
+    for (const k of keys) {
+      if (k === 'TX ATTRACT') continue;
+      const v = num(get(r, k));
+      if (v != null) out[k] = (out[k] || 0) + v;
+    }
+    if (keys.includes('TX ATTRACT')) {
+      const t = num(get(r, 'TX ATTRACT')), c = num(get(r, 'CAPACITE AFFECTATION'));
+      if (t != null) { txPlain += t; txCount++; if (c != null && c > 0) { txNum += t * c; txDen += c; } }
+    }
+  }
+  if (keys.includes('TX ATTRACT')) out['TX ATTRACT'] = txDen > 0 ? txNum / txDen : (txCount ? txPlain / txCount : null);
+  return out;
+}
+function fmt(k, v) {
+  if (v == null) return '';
+  if (k === 'TX ATTRACT') return CONFIG.formatTxAttract === 'pourcent' ? nfmt.format(v * 100) + ' %' : nfmt.format(v);
+  return nfmt.format(v);
+}
+
+function headerHTML(t) {
+  const cls = c => ' class="' + c + '"';
+  let r1 = '', r2 = '';
+  t.lead.forEach(l => { r1 += '<th rowspan="2"' + cls('lead') + '>' + esc(l.h) + '</th>'; });
+  t.bands.forEach(b => {
+    if (b.cols.length === 1) r1 += '<th rowspan="2"' + cls(b.cls) + '>' + esc(b.t) + '</th>';
+    else {
+      r1 += '<th colspan="' + b.cols.length + '"' + cls(b.cls) + '>' + esc(b.t) + '</th>';
+      b.cols.forEach(c => { r2 += '<th' + cls(b.cls) + '>' + esc(c[0]) + '</th>'; });
+    }
+  });
+  return '<thead><tr>' + r1 + '</tr><tr>' + r2 + '</tr></thead>';
+}
+
+function tableHTML(rows, t, secVals) {
+  const keys = leaves(t.bands);
+  const leadKeys = t.lead.map(l => l.key);
+  const map = new Map();
+  for (const r of rows) {
+    const lv = leadKeys.map(k => txt(get(r, k)));
+    const id = lv.join('\u0001');
+    if (!map.has(id)) map.set(id, {lv, rows: []});
+    map.get(id).rows.push(r);
+  }
+  const entries = [...map.values()].sort((a, b) => {
+    for (let i = 0; i < a.lv.length; i++) {
+      const x = a.lv[i], y = b.lv[i];
+      if (x === y) continue;
+      if (!x) return 1; if (!y) return -1;
+      const c = collator.compare(x, y);
+      if (c) return c;
+    }
+    return 0;
+  });
+  const gi = t.group ? leadKeys.indexOf(t.group) : -1;
+  const hideIdx = t.lead.map((l, i) => l.hide ? i : -1).filter(i => i >= 0);
+
+  const numCells = (agg, ft) => keys.map(k => '<td class="n">' + esc(fmt(k, agg[k])) + '</td>').join('');
+  const footLabel = (gv) => t.foot === '@' ? gv : (typeof t.foot === 'function' ? t.foot(secVals) : t.foot);
+  const footRow = (grows, gv) =>
+    '<tr class="ft"><td class="flab" colspan="' + t.lead.length + '">' + esc(footLabel(gv)) + '</td>' +
+    numCells(aggregate(grows, keys)) + '</tr>';
+
+  let html = '', prev = null, groupRows = [], groupVal = null;
+  entries.forEach((e, idx) => {
+    const gv = gi >= 0 ? e.lv[gi] : null;
+    if (gi >= 0 && groupVal !== null && gv !== groupVal) {
+      html += footRow(groupRows, groupVal); groupRows = []; prev = null;
+    }
+    groupVal = gv;
+    const agg = aggregate(e.rows, keys);
+    let tds = '';
+    t.lead.forEach((l, i) => {
+      let show = true;
+      if (l.hide && prev) show = hideIdx.filter(j => j <= i).some(j => e.lv[j] !== prev.lv[j]);
+      tds += '<td class="' + (l.narrow ? 'narrow' : 'lab') + '">' + (show ? esc(e.lv[i]) : '') + '</td>';
+    });
+    html += '<tr>' + tds + numCells(agg) + '</tr>';
+    groupRows = groupRows.concat(e.rows);
+    prev = e;
+  });
+  if (gi >= 0) { if (groupRows.length) html += footRow(groupRows, groupVal); }
+  else html += footRow(rows, null);
+  return '<div class="tblwrap"><table class="rep t-' + t.theme + '">' + headerHTML(t) + '<tbody>' + html + '</tbody></table></div>';
+}
+
+function pageSheets(pd, rows, startIdx) {
+  const keys = pd.sec;
+  const groups = new Map();
+  for (const r of rows) {
+    const sv = keys.map(k => txt(get(r, k)));
+    const id = sv.join('\u0001');
+    if (!groups.has(id)) groups.set(id, {sv, rows: []});
+    groups.get(id).rows.push(r);
+  }
+  const list = [...groups.values()].sort((a, b) => {
+    for (let i = 0; i < a.sv.length; i++) { const c = collator.compare(a.sv[i], b.sv[i]); if (c) return c; }
+    return 0;
+  });
+  return list.map(g => {
+    const secVals = {}; keys.forEach((k, i) => secVals[k] = g.sv[i]);
+    const heads = g.sv.map((v, i) => v ? '<div' + (i === 0 && keys.length > 1 ? ' class="u"' : '') + '>' + esc(v) + '</div>' : '').join('');
+    return {
+      label: pd.title.replace(/^BILAN /, '').replace(/ DE L'AFFECTATION/, '') + (g.sv.filter(Boolean).length ? ' — ' + g.sv.filter(Boolean).join(' / ') : ''),
+      html: '<div class="titlebar">' + esc(pd.title) + ' - rentrée ' + esc(String(STATE.rentree)) + '</div>' +
+        (heads ? '<div class="heads">' + heads + '</div>' : '') +
+        pd.tables.map(t => tableHTML(g.rows, t, secVals)).join('')
+    };
+  });
+}
+
+/* ---------- 7. ÉTAT, RENDU ---------- */
+const STATE = {
+  rentree: CONFIG.rentree,
+  resp: '[champ à compléter manuellement]',
+  concep: '[champ à compléter manuellement]'
+};
+
+function coverHTML() {
+  return '<section class="sheet first cover" id="s-cover">' +
+    '<img class="logo" alt="Académie de Bordeaux" src="' + CONFIG.logo + '">' +
+    '<div class="year">Rentrée ' + esc(String(STATE.rentree)) + '</div>' +
+    '<div class="banner">Repères statistiques de l’affectation</div>' +
+    '<h2>Procédure AFFELNET-LYCEE</h2><h3>Annexes chiffrées</h3>' +
+    '<div class="for">Pour l’entrée en classe de :<ul>' +
+    '<li>2<sup>nde</sup> générale et technologique</li><li>2<sup>nde</sup> professionnelle</li>' +
+    '<li>1<sup>ère</sup> année de CAP</li><li>1<sup>ère</sup> professionnelle</li><li>1<sup>ère</sup> technologique</li></ul></div>' +
+    '<div class="svc">Service régional académique de l’information, de l’orientation et de la lutte contre le décrochage scolaire</div>' +
+    '</section>';
+}
+function backHTML() {
+  return '<section class="sheet back" id="s-back">' +
+    '<p>Responsable de la publication :<br><span class="edit" contenteditable="true" data-k="resp">' + esc(STATE.resp) + '</span><br>' +
+    'Déléguée régionale académique de l’information, de l’orientation et de la lutte contre le décrochage scolaire (DRAIOLDS) adjointe</p>' +
+    '<p>Conception et réalisation :<br><span class="edit" contenteditable="true" data-k="concep">' + esc(STATE.concep) + '</span></p>' +
+    '</section>';
+}
+
+function render() {
+  missing.clear();
+  const doc = document.getElementById('doc');
+  const diag = [];
+  let html = coverHTML();
+  const nav = [{id: 's-cover', label: 'Couverture'}];
+
+  if (!ROWS.length) {
+    html += '<div class="empty">Aucune ligne dans la table <b>' + esc(CONFIG.table) + '</b>.<br>La brochure se génère dès que des données sont disponibles.</div>';
+  } else {
+    const cls = ROWS.map(r => ({r, c: classify(r)}));
+    let n = 0;
+    const emptyPages = [];
+    PAGES.forEach((pd, pi) => {
+      const rows = cls.filter(x => match(x.c.min, pd.crit.min) && match(x.c.pp, pd.crit.pp) && match(x.c.niv, pd.crit.niv)).map(x => x.r);
+      if (!rows.length) { emptyPages.push(pd.title); return; }
+      pageSheets(pd, rows).forEach(s => {
+        const id = 's-' + (++n);
+        html += '<section class="sheet" id="' + id + '">' + s.html + '</section>';
+        nav.push({id, label: n + '. ' + s.label});
+      });
+    });
+    // diagnostic
+    const dist = {};
+    cls.forEach(x => { const k = x.c.min + ' / ' + x.c.pp + ' / ' + x.c.niv; dist[k] = (dist[k] || 0) + 1; });
+    diag.push('<p><b>' + ROWS.length + '</b> lignes lues dans <code>' + esc(CONFIG.table) + '</code> — <b>' + n + '</b> feuilles générées.</p>');
+    diag.push('<p>Répartition détectée (ministère / public-privé / niveau) :</p><ul>' +
+      Object.entries(dist).sort().map(([k, v]) => '<li>' + esc(k) + ' : ' + v + '</li>').join('') + '</ul>');
+    const ppc = firstCol(CONFIG.colPublicPrive), nvc = firstCol(CONFIG.colNiveau), mnc = firstCol(CONFIG.colMinistere);
+    diag.push('<p>Colonnes de répartition utilisées — ministère : <code>' + esc(mnc || 'introuvable → MEN par défaut') +
+      '</code>, public/privé : <code>' + esc(ppc || 'introuvable → public par défaut') +
+      '</code>, niveau : <code>' + esc(nvc || 'déduit des libellés') + '</code>. À régler dans <code>CONFIG</code> si besoin.</p>');
+    if (emptyPages.length) diag.push('<p>Pages du modèle sans données :</p><ul>' + emptyPages.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>');
+  }
+  html += backHTML();
+  doc.innerHTML = html;
+
+  if (missing.size) diag.push('<p style="color:#b00020"><b>Colonnes du modèle introuvables dans la table</b> (cases laissées vides) :</p><ul>' +
+    [...missing].sort().map(m => '<li><code>' + esc(m) + '</code></li>').join('') + '</ul>');
+  const dEl = document.getElementById('diag');
+  dEl.style.display = diag.length ? '' : 'none';
+  document.getElementById('diagBody').innerHTML = diag.join('');
+  const st = document.getElementById('status');
+  st.className = 'status' + (missing.size ? ' err' : '');
+  st.textContent = ROWS.length + ' lignes · ' + (nav.length - 1) + ' feuilles' + (missing.size ? ' · ' + missing.size + ' colonne(s) manquante(s)' : '');
+
+  const sel = document.getElementById('nav');
+  sel.innerHTML = nav.map(x => '<option value="' + x.id + '">' + esc(x.label) + '</option>').join('') + '<option value="s-back">Dernière page</option>';
+
+  doc.querySelectorAll('.edit').forEach(el => {
+    el.addEventListener('blur', () => { STATE[el.dataset.k] = el.textContent.trim(); saveOptions(); });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  });
+}
+
+/* ---------- 8. DONNÉES (Grist) ---------- */
+function ingestColumns(tbl) {                // {col:[...]} -> lignes
+  const names = Object.keys(tbl).filter(k => k !== 'id' && k !== 'manualSort' && !/^gristHelper_/.test(k));
+  const len = (tbl.id || tbl[names[0]] || []).length;
+  KEYS = new Set(); const map = {};
+  names.forEach(k => { const n = NORM(k); KEYS.add(n); map[k] = n; });
+  const rows = [];
+  for (let i = 0; i < len; i++) { const o = {}; for (const k of names) o[map[k]] = tbl[k][i]; rows.push(o); }
+  ROWS = rows;
+}
+function ingestRecords(recs) {
+  KEYS = new Set(); ROWS = [];
+  recs.forEach(rec => {
+    const o = {};
+    Object.keys(rec).forEach(k => { if (k === 'id' || /^gristHelper_/.test(k)) return; const n = NORM(k); KEYS.add(n); o[n] = rec[k]; });
+    ROWS.push(o);
+  });
+}
+let loading = null;
+async function loadFromGrist(fallbackRecs) {
+  try {
+    const tbl = await grist.docApi.fetchTable(CONFIG.table);
+    ingestColumns(tbl);
+  } catch (e) {
+    if (fallbackRecs) ingestRecords(fallbackRecs);
+    else { setStatus('Table « ' + CONFIG.table + ' » illisible : ' + (e && e.message || e), true); return; }
+  }
+  render();
+}
+function setStatus(msg, err) { const s = document.getElementById('status'); s.textContent = msg; s.className = 'status' + (err ? ' err' : ''); }
+
+/* ---------- 9. OPTIONS PERSISTANTES (année, textes de dernière page) ---------- */
+function saveOptions() {
+  try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep}); } catch (e) {}
+}
+function applyOptions(o) {
+  if (!o) return;
+  let ch = false;
+  if (o.rentree && o.rentree !== STATE.rentree) { STATE.rentree = o.rentree; ch = true; }
+  if (o.resp != null && o.resp !== STATE.resp) { STATE.resp = o.resp; ch = true; }
+  if (o.concep != null && o.concep !== STATE.concep) { STATE.concep = o.concep; ch = true; }
+  document.getElementById('annee').value = STATE.rentree;
+  if (ch && ROWS.length) render();
+}
+
+/* ---------- 10. EXPORT PDF ---------- */
+function exportPdf() {
+  try { window.focus(); window.print(); return; } catch (e) { /* iframe sans droit d'impression */ }
+  const w = window.open('', '_blank');
+  if (!w) { alert("Impossible d'ouvrir la fenêtre d'impression : autorisez les fenêtres pop-up pour ce widget."); return; }
+  w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Repères statistiques de l\'affectation</title><style>' +
+    document.getElementById('css').textContent + '</style></head><body><div class="doc">' + document.getElementById('doc').innerHTML + '</div></body></html>');
+  w.document.close();
+  w.onload = () => w.print();
+  setTimeout(() => { try { w.print(); } catch (e) {} }, 600);
+}
+
+/* ---------- 11. INITIALISATION ---------- */
+(function init() {
+  const $ = id => document.getElementById(id);
+  $('annee').value = STATE.rentree;
+  $('annee').addEventListener('change', e => {
+    const v = parseInt(e.target.value, 10);
+    if (v) { STATE.rentree = v; saveOptions(); render(); }
+  });
+  $('zoom').addEventListener('change', e => { $('doc').style.zoom = e.target.value; });
+  $('nav').addEventListener('change', e => {
+    const el = document.getElementById(e.target.value);
+    if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  });
+  $('btnPdf').addEventListener('click', exportPdf);
+  $('btnReload').addEventListener('click', () => { if (window.grist && grist.docApi) loadFromGrist(); else render(); });
+  render();                                   // couverture immédiate
+
+  if (window.grist && grist.ready) {
+    grist.ready({requiredAccess: 'full'});
+    grist.onOptions(applyOptions);
+    let timer = null;
+    grist.onRecords(recs => {                 // déclenché à chaque modification de la table
+      clearTimeout(timer);
+      timer = setTimeout(() => loadFromGrist(recs), 250);
+    });
+  } else {
+    setStatus('Hors Grist : ce fichier est conçu pour être ajouté comme widget personnalisé dans Grist.', false);
+  }
+})();
+</script>
+</body>
+</html>
