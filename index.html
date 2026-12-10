@@ -126,6 +126,7 @@ table.rep td.flab{text-align:right}
   <label>Rentrée <input type="number" id="annee" min="2000" max="2100"></label>
   <label>Pied de page <input type="text" id="pied" size="30" placeholder="Libellé du service"></label>
   <label>Responsable de la publication <input type="text" id="resp" size="26" placeholder="Nom et fonction"></label>
+  <label>Titre du responsable de la publication <input type="text" id="titre" size="40" placeholder="Fonction"></label>
   <label>Conception et réalisation <input type="text" id="concep" size="26" placeholder="Service / auteur"></label>
   <label>Aller à <select id="nav"></select></label>
   <label>Zoom
@@ -504,6 +505,7 @@ const STATE = {
   rentree: CONFIG.rentree,
   resp: '[champ à compléter manuellement]',
   concep: '[champ à compléter manuellement]',
+  titre: 'Déléguée régionale académique de l’information, de l’orientation et de la lutte contre le décrochage scolaire (DRAIOLDS) adjointe',
   pied: 'rectorat de Bordeaux SRAIOLDS'
 };
 
@@ -538,7 +540,7 @@ function coverHTML() {
 function backHTML() {
   return '<section class="sheet back" id="s-back">' +
     '<p>Responsable de la publication :<br><span class="bk-resp">' + esc(STATE.resp) + '</span><br>' +
-    'Déléguée régionale académique de l’information, de l’orientation et de la lutte contre le décrochage scolaire (DRAIOLDS) adjointe</p>' +
+    '<span class="bk-titre">' + esc(STATE.titre) + '</span></p>' +
     '<p>Conception et réalisation :<br><span class="bk-concep">' + esc(STATE.concep) + '</span></p>' +
     '</section>';
 }
@@ -632,7 +634,7 @@ let saveTimer = null;
 function saveOptions() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep, pied: STATE.pied}); } catch (e) {}
+    try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep, titre: STATE.titre, pied: STATE.pied}); } catch (e) {}
   }, 400);
 }
 function applyOptions(o) {
@@ -641,11 +643,13 @@ function applyOptions(o) {
   if (o.rentree && o.rentree !== STATE.rentree) { STATE.rentree = o.rentree; ch = true; }
   if (o.resp != null && o.resp !== STATE.resp) { STATE.resp = o.resp; ch = true; }
   if (o.concep != null && o.concep !== STATE.concep) { STATE.concep = o.concep; ch = true; }
+  if (o.titre != null && o.titre !== STATE.titre) { STATE.titre = o.titre; ch = true; }
   if (o.pied != null && o.pied !== STATE.pied) { STATE.pied = o.pied; ch = true; }
   document.getElementById('annee').value = STATE.rentree;
   document.getElementById('pied').value = STATE.pied;
   document.getElementById('resp').value = STATE.resp;
   document.getElementById('concep').value = STATE.concep;
+  document.getElementById('titre').value = STATE.titre;
   if (ch) render();
 }
 
@@ -668,6 +672,11 @@ function exportPdf() {
   $('pied').value = STATE.pied;
   $('resp').value = STATE.resp;
   $('concep').value = STATE.concep;
+  $('titre').value = STATE.titre;
+  $('titre').addEventListener('input', e => {
+    STATE.titre = e.target.value; saveOptions();
+    document.querySelectorAll('.bk-titre').forEach(x => { x.textContent = STATE.titre; });
+  });
   $('pied').addEventListener('input', e => {
     STATE.pied = e.target.value; applyFooter(); saveOptions();
     document.querySelectorAll('.pfoot .pt').forEach(x => { x.textContent = STATE.pied; });
