@@ -493,7 +493,7 @@ function pageSheets(pd, rows, startIdx) {
     const heads = g.sv.map((v, i) => v ? '<div' + (i === 0 && keys.length > 1 ? ' class="u"' : '') + '>' + esc(v) + '</div>' : '').join('');
     return {
       label: pd.title.replace(/^BILAN /, '').replace(/ DE L'AFFECTATION/, '') + (g.sv.filter(Boolean).length ? ' — ' + g.sv.filter(Boolean).join(' / ') : ''),
-      html: '<div class="titlebar">' + esc(pd.title) + ' - rentrée ' + esc(String(STATE.rentree)) + '</div>' +
+      html: '<div class="titlebar">' + esc(pd.title) + ' - rentrée <span class="yr">' + esc(String(STATE.rentree)) + '</span></div>' +
         (heads ? '<div class="heads">' + heads + '</div>' : '') +
         pd.tables.map(t => tableHTML(g.rows, t, secVals)).join('')
     };
@@ -528,7 +528,7 @@ function applyFooter() {
 function coverHTML() {
   return '<section class="sheet first cover" id="s-cover">' +
     '<div class="chead"><img class="logo" alt="Académie de Bordeaux" src="' + CONFIG.logo + '">' +
-    '<div class="year">Rentrée ' + esc(String(STATE.rentree)) + '</div></div>' +
+    '<div class="year">Rentrée <span class="yr">' + esc(String(STATE.rentree)) + '</span></div></div>' +
     '<div class="cmid"><div class="banner">Repères statistiques de l’affectation</div>' +
     '<h2>Procédure AFFELNET-LYCEE</h2><h3>Annexes chiffrées</h3>' +
     '<div class="for">Pour l’entrée en classe de :<ul>' +
@@ -630,15 +630,17 @@ async function loadFromGrist(fallbackRecs) {
 function setStatus(msg, err) { const s = document.getElementById('status'); s.textContent = msg; s.className = 'status' + (err ? ' err' : ''); }
 
 /* ---------- 9. OPTIONS PERSISTANTES (année, textes de dernière page) ---------- */
-let saveTimer = null;
+let saveTimer = null, pendingSave = false;
 function saveOptions() {
+  pendingSave = true;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep, titre: STATE.titre, pied: STATE.pied}); } catch (e) {}
+  saveTimer = setTimeout(async () => {
+    try { if (window.grist && grist.setOptions) await grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep, titre: STATE.titre, pied: STATE.pied}); } catch (e) {}
+    setTimeout(() => { pendingSave = false; }, 600);
   }, 400);
 }
 function applyOptions(o) {
-  if (!o) return;
+  if (!o || pendingSave) return;          // évite qu'un écho d'ancienne valeur écrase la saisie en cours
   let ch = false;
   if (o.rentree && o.rentree !== STATE.rentree) { STATE.rentree = o.rentree; ch = true; }
   if (o.resp != null && o.resp !== STATE.resp) { STATE.resp = o.resp; ch = true; }
@@ -689,9 +691,12 @@ function exportPdf() {
     STATE.concep = e.target.value; saveOptions();
     document.querySelectorAll('.bk-concep').forEach(x => { x.textContent = STATE.concep; });
   });
-  $('annee').addEventListener('change', e => {
+  $('annee').addEventListener('input', e => {
     const v = parseInt(e.target.value, 10);
-    if (v) { STATE.rentree = v; saveOptions(); render(); }
+    if (v >= 1900 && v <= 2200) {
+      STATE.rentree = v; saveOptions();
+      document.querySelectorAll('.yr').forEach(x => { x.textContent = v; });
+    }
   });
   const applyZoom = () => {
     const v = $('zoom').value;
