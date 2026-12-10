@@ -50,6 +50,7 @@ table.rep thead th{text-align:center;font-weight:700;font-size:10px;line-height:
 table.rep td{background:#fff}
 table.rep td.n{text-align:center;width:1%;white-space:nowrap;font-size:10px}
 table.rep td.lab{text-align:left;font-size:9.5px}
+table.rep td.merged{vertical-align:middle}
 table.rep td.narrow{width:1%;white-space:nowrap;text-align:center}
 table.rep tr{break-inside:avoid}
 table.rep tr.ft td{font-weight:700}
@@ -98,12 +99,12 @@ table.rep td.flab{text-align:right}
 .edit{outline:1px dashed #9db3c2;outline-offset:2px;min-width:120px;display:inline-block;padding:0 4px;cursor:text}
 .edit:focus{background:#fffbe0;outline-color:#d09a00}
 
+.pfoot{margin-top:14px;padding-top:6px;border-top:1px solid #e3e8ec;text-align:center;font-size:11px;color:#555}
+.pfoot b{margin-right:26px;font-weight:400}
 .empty{margin:60px auto;max-width:560px;text-align:center;color:var(--muted);font-size:14px;line-height:1.5}
 
 /* ---------- impression / export PDF ---------- */
 @page{size:A4 landscape;margin:10mm 10mm 14mm 10mm}
-@page :first{@bottom-center{content:none}}
-@page{@bottom-center{content:counter(page) "          rectorat de Bordeaux SRAIOLDS";font-size:8pt;color:#333;font-family:Arial,Helvetica,sans-serif}}
 @media print{
   html,body{background:#fff}
   .bar,details.diag,.noprint{display:none !important}
@@ -125,6 +126,9 @@ table.rep td.flab{text-align:right}
   .cover .svc{bottom:6mm}
   .back{min-height:0;height:180mm;padding:0;font-size:10pt}
   .edit{outline:none}
+  .pfoot{display:none}
+  .cover{page:cover}
+  .back{page:back}
 }
 </style>
 </head>
@@ -132,6 +136,7 @@ table.rep td.flab{text-align:right}
 
 <div class="bar noprint" id="bar">
   <label>Rentrée <input type="number" id="annee" min="2000" max="2100"></label>
+  <label>Pied de page <input type="text" id="pied" size="34" placeholder="Libellé du service"></label>
   <label>Aller à <select id="nav"></select></label>
   <label>Zoom
     <select id="zoom">
@@ -435,26 +440,47 @@ function tableHTML(rows, t, secVals) {
     '<tr class="ft"><td class="flab" colspan="' + t.lead.length + '">' + esc(footLabel(gv)) + '</td>' +
     numCells(aggregate(grows, keys)) + '</tr>';
 
-  let html = '', prev = null, groupRows = [], groupVal = null;
-  entries.forEach((e, idx) => {
+  // 1) suite d'éléments : lignes de détail et lignes de sous-total
+  const items = [];
+  let groupRows = [], groupVal = null;
+  entries.forEach(e => {
     const gv = gi >= 0 ? e.lv[gi] : null;
-    if (gi >= 0 && groupVal !== null && gv !== groupVal) {
-      html += footRow(groupRows, groupVal); groupRows = []; prev = null;
-    }
+    if (gi >= 0 && groupVal !== null && gv !== groupVal) { items.push({foot: true, rows: groupRows, gv: groupVal}); groupRows = []; }
     groupVal = gv;
-    const agg = aggregate(e.rows, keys);
+    items.push({e});
+    groupRows = groupRows.concat(e.rows);
+  });
+  if (gi >= 0) { if (groupRows.length) items.push({foot: true, rows: groupRows, gv: groupVal}); }
+  else items.push({foot: true, rows, gv: null});
+
+  // 2) fusion verticale des colonnes « hiérarchiques » (rowspan) quand les valeurs sont identiques
+  //    sur des lignes consécutives (une ligne de sous-total interrompt la fusion)
+  items.forEach(it => { if (!it.foot) it.span = t.lead.map(() => 1); });
+  t.lead.forEach((l, i) => {
+    if (!l.hide) return;
+    const hi = hideIdx.filter(j => j <= i);
+    let start = null;
+    items.forEach((it, k) => {
+      if (it.foot) { start = null; return; }
+      const same = start !== null && hi.every(j => it.e.lv[j] === items[start].e.lv[j]);
+      if (same) { items[start].span[i]++; it.span[i] = 0; }
+      else { start = k; }
+    });
+  });
+
+  // 3) HTML
+  let html = '';
+  items.forEach(it => {
+    if (it.foot) { html += footRow(it.rows, it.gv); return; }
+    const agg = aggregate(it.e.rows, keys);
     let tds = '';
     t.lead.forEach((l, i) => {
-      let show = true;
-      if (l.hide && prev) show = hideIdx.filter(j => j <= i).some(j => e.lv[j] !== prev.lv[j]);
-      tds += '<td class="' + (l.narrow ? 'narrow' : 'lab') + '">' + (show ? esc(e.lv[i]) : '') + '</td>';
+      const sp = it.span[i];
+      if (sp === 0) return;
+      tds += '<td class="' + (l.narrow ? 'narrow' : 'lab') + (sp > 1 ? ' merged' : '') + '"' + (sp > 1 ? ' rowspan="' + sp + '"' : '') + '>' + esc(it.e.lv[i]) + '</td>';
     });
     html += '<tr>' + tds + numCells(agg) + '</tr>';
-    groupRows = groupRows.concat(e.rows);
-    prev = e;
   });
-  if (gi >= 0) { if (groupRows.length) html += footRow(groupRows, groupVal); }
-  else html += footRow(rows, null);
   return '<div class="tblwrap"><table class="rep t-' + t.theme + '">' + headerHTML(t) + '<tbody>' + html + '</tbody></table></div>';
 }
 
@@ -487,8 +513,21 @@ function pageSheets(pd, rows, startIdx) {
 const STATE = {
   rentree: CONFIG.rentree,
   resp: '[champ à compléter manuellement]',
-  concep: '[champ à compléter manuellement]'
+  concep: '[champ à compléter manuellement]',
+  pied: 'rectorat de Bordeaux SRAIOLDS'
 };
+
+/* Pied de page imprimé : numéro (la couverture compte pour la page 1) + libellé du service,
+   sauf sur la couverture et la 4e de couverture (pages nommées « cover » et « back »). */
+function applyFooter() {
+  const t = String(STATE.pied || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
+  const content = 'counter(page)' + (t ? ' "\\00a0\\00a0\\00a0\\00a0\\00a0\\00a0\\00a0\\00a0" "' + t + '"' : '');
+  let el = document.getElementById('footStyle');
+  if (!el) { el = document.createElement('style'); el.id = 'footStyle'; document.head.appendChild(el); }
+  el.textContent =
+    '@page{@bottom-center{content:' + content + ';font-size:8pt;color:#333;font-family:Arial,Helvetica,sans-serif}}' +
+    '@page cover{@bottom-center{content:none}}@page back{@bottom-center{content:none}}';
+}
 
 function coverHTML() {
   return '<section class="sheet first cover" id="s-cover">' +
@@ -528,7 +567,8 @@ function render() {
       if (!rows.length) { emptyPages.push(pd.title); return; }
       pageSheets(pd, rows).forEach(s => {
         const id = 's-' + (++n);
-        html += '<section class="sheet" id="' + id + '">' + s.html + '</section>';
+        html += '<section class="sheet" id="' + id + '">' + s.html +
+          '<div class="pfoot" title="Aperçu : le numéro réel est calculé à l\'impression"><b>' + (n + 1) + '</b>' + esc(STATE.pied) + '</div></section>';
         nav.push({id, label: n + '. ' + s.label});
       });
     });
@@ -546,6 +586,7 @@ function render() {
   }
   html += backHTML();
   doc.innerHTML = html;
+  applyFooter();
 
   if (missing.size) diag.push('<p style="color:#b00020"><b>Colonnes du modèle introuvables dans la table</b> (cases laissées vides) :</p><ul>' +
     [...missing].sort().map(m => '<li><code>' + esc(m) + '</code></li>').join('') + '</ul>');
@@ -598,7 +639,7 @@ function setStatus(msg, err) { const s = document.getElementById('status'); s.te
 
 /* ---------- 9. OPTIONS PERSISTANTES (année, textes de dernière page) ---------- */
 function saveOptions() {
-  try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep}); } catch (e) {}
+  try { if (window.grist && grist.setOptions) grist.setOptions({rentree: STATE.rentree, resp: STATE.resp, concep: STATE.concep, pied: STATE.pied}); } catch (e) {}
 }
 function applyOptions(o) {
   if (!o) return;
@@ -606,7 +647,9 @@ function applyOptions(o) {
   if (o.rentree && o.rentree !== STATE.rentree) { STATE.rentree = o.rentree; ch = true; }
   if (o.resp != null && o.resp !== STATE.resp) { STATE.resp = o.resp; ch = true; }
   if (o.concep != null && o.concep !== STATE.concep) { STATE.concep = o.concep; ch = true; }
+  if (o.pied != null && o.pied !== STATE.pied) { STATE.pied = o.pied; ch = true; }
   document.getElementById('annee').value = STATE.rentree;
+  document.getElementById('pied').value = STATE.pied;
   if (ch && ROWS.length) render();
 }
 
@@ -616,7 +659,7 @@ function exportPdf() {
   const w = window.open('', '_blank');
   if (!w) { alert("Impossible d'ouvrir la fenêtre d'impression : autorisez les fenêtres pop-up pour ce widget."); return; }
   w.document.write('<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Repères statistiques de l\'affectation</title><style>' +
-    document.getElementById('css').textContent + '</style></head><body><div class="doc">' + document.getElementById('doc').innerHTML + '</div></body></html>');
+    document.getElementById('css').textContent + (document.getElementById('footStyle') || {textContent: ''}).textContent + '</style></head><body><div class="doc">' + document.getElementById('doc').innerHTML + '</div></body></html>');
   w.document.close();
   w.onload = () => w.print();
   setTimeout(() => { try { w.print(); } catch (e) {} }, 600);
@@ -626,6 +669,9 @@ function exportPdf() {
 (function init() {
   const $ = id => document.getElementById(id);
   $('annee').value = STATE.rentree;
+  $('pied').value = STATE.pied;
+  $('pied').addEventListener('input', e => { STATE.pied = e.target.value; applyFooter(); saveOptions();
+    document.querySelectorAll('.pfoot').forEach(f => { const b = f.querySelector('b'); f.textContent = ''; f.appendChild(b); f.appendChild(document.createTextNode(STATE.pied)); }); });
   $('annee').addEventListener('change', e => {
     const v = parseInt(e.target.value, 10);
     if (v) { STATE.rentree = v; saveOptions(); render(); }
@@ -648,7 +694,8 @@ function exportPdf() {
       timer = setTimeout(() => loadFromGrist(recs), 250);
     });
   } else {
-    setStatus('Hors Grist : ce fichier est conçu pour être ajouté comme widget personnalisé dans Grist.', false);
+    setStatus('Hors Grist : ouvrez ce fichier comme widget personnalisé. (?demo=1 pour un exemple fictif)', false);
+    if (/[?&]demo=1/.test(location.search) && window.__demo) { ingestRecords(window.__demo()); render(); }
   }
 })();
 </script>
