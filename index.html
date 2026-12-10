@@ -36,8 +36,11 @@ details.diag code{background:#eef2f5;padding:0 4px;border-radius:3px}
 /* ---------- feuilles (l'aperçu reproduit une page A4 paysage) ---------- */
 :root{--m:5mm}
 .doc{padding:10px 14px 40px}
-.sheet{display:flex;flex-direction:column;background:var(--card);margin:12px auto;width:297mm;min-height:210mm;
-  padding:var(--m);box-shadow:0 1px 6px rgba(0,0,0,.18)}
+.page{display:flex;flex-direction:column;background:var(--card);margin:12px auto;width:297mm;height:209.5mm;
+  padding:var(--m);box-shadow:0 1px 6px rgba(0,0,0,.18);overflow:hidden;position:relative}
+.pbody{flex:1;min-height:0;overflow:hidden}
+.hdr{display:flow-root}
+.measure{position:absolute;left:-20000px;top:0;visibility:hidden;width:calc(297mm - 2 * var(--m))}
 .titlebar{border:1px solid #6d6d6d;background:#c0c0c0;text-align:center;font-weight:700;font-size:11pt;
   padding:6px 8px;line-height:1.3;margin:0 0 6mm;color:#222}
 .heads{margin:0 0 3mm}
@@ -83,7 +86,6 @@ table.rep td.flab{text-align:right}
 .t-orange tr.ft td{background:#ffffcc}
 
 /* ---------- couverture / 4e de couverture (mise en page sans positionnement absolu : aucun chevauchement) ---------- */
-.sheet.cover,.sheet.back{height:210mm;min-height:210mm;overflow:hidden}
 .cover .chead{display:flex;justify-content:space-between;align-items:flex-start;width:100%}
 .cover .logo{width:32mm;height:auto;display:block}
 .cover .year{font-size:11pt;line-height:1.2}
@@ -99,24 +101,20 @@ table.rep td.flab{text-align:right}
 .back{justify-content:flex-end;align-items:center;text-align:center;font-size:11pt;line-height:1.5}
 .back p{margin:0 0 6mm}
 
-/* aperçu du pied de page : numéro au centre, libellé à droite */
-.pfoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:auto;padding-top:3mm;font-size:8pt;color:#333}
+/* pied de page : numéro au centre, libellé du service à droite (identique à l'écran et au PDF) */
+.pfoot{flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;height:6mm;font-size:8pt;color:#333}
 .pfoot .pn{grid-column:2}
 .pfoot .pt{grid-column:3;text-align:right}
 .empty{margin:60px auto;max-width:560px;text-align:center;color:var(--muted);font-size:14px;line-height:1.5}
 
-/* ---------- impression / export PDF : A4 paysage, marges définies par CONFIG.margeMm ---------- */
-@page{size:A4 landscape}
+/* ---------- impression / export PDF : chaque .page = une feuille A4 paysage, pagination faite par le script ---------- */
+@page{size:A4 landscape;margin:0}
 @media print{
   html,body{background:#fff}
-  .bar,details.diag,.noprint,.pfoot{display:none !important}
+  .bar,details.diag,.noprint{display:none !important}
   .doc{padding:0;zoom:1 !important}
-  .sheet{display:block;box-shadow:none;margin:0;padding:0;width:auto;min-height:0;break-before:page}
-  .sheet.first{break-before:auto}
-  table.rep thead{display:table-header-group}
-  .sheet.cover,.sheet.back{display:flex;height:calc(210mm - 2 * var(--m) - 2mm);min-height:0}
-  .cover{page:cover}
-  .back{page:back}
+  .page{margin:0;box-shadow:none;break-after:page;break-inside:avoid}
+  .page:last-child{break-after:auto}
 }
 </style>
 </head>
@@ -402,7 +400,7 @@ function headerHTML(t) {
   return '<thead><tr>' + r1 + '</tr><tr>' + r2 + '</tr></thead>';
 }
 
-function tableHTML(rows, t, secVals) {
+function tableModel(rows, t, secVals) {
   const keys = leaves(t.bands);
   const leadKeys = t.lead.map(l => l.key);
   const map = new Map();
@@ -423,30 +421,37 @@ function tableHTML(rows, t, secVals) {
     return 0;
   });
   const gi = t.group ? leadKeys.indexOf(t.group) : -1;
-  const hideIdx = t.lead.map((l, i) => l.hide ? i : -1).filter(i => i >= 0);
+  const nums = agg => keys.map(k => '<td class="n">' + esc(fmt(k, agg[k])) + '</td>').join('');
+  const footLabel = gv => t.foot === '@' ? gv : (typeof t.foot === 'function' ? t.foot(secVals) : t.foot);
+  const mkFoot = (grows, gv) => ({foot: true, label: footLabel(gv), nums: nums(aggregate(grows, keys))});
 
-  const numCells = (agg, ft) => keys.map(k => '<td class="n">' + esc(fmt(k, agg[k])) + '</td>').join('');
-  const footLabel = (gv) => t.foot === '@' ? gv : (typeof t.foot === 'function' ? t.foot(secVals) : t.foot);
-  const footRow = (grows, gv) =>
-    '<tr class="ft"><td class="flab" colspan="' + t.lead.length + '">' + esc(footLabel(gv)) + '</td>' +
-    numCells(aggregate(grows, keys)) + '</tr>';
-
-  // 1) suite d'éléments : lignes de détail et lignes de sous-total
   const items = [];
   let groupRows = [], groupVal = null;
   entries.forEach(e => {
     const gv = gi >= 0 ? e.lv[gi] : null;
-    if (gi >= 0 && groupVal !== null && gv !== groupVal) { items.push({foot: true, rows: groupRows, gv: groupVal}); groupRows = []; }
+    if (gi >= 0 && groupVal !== null && gv !== groupVal) { items.push(mkFoot(groupRows, groupVal)); groupRows = []; }
     groupVal = gv;
-    items.push({e});
-    groupRows = groupRows.concat(e.rows);
+    items.push({e, nums: nums(aggregate(e.rows, keys))});
+    for (const r of e.rows) groupRows.push(r);
   });
-  if (gi >= 0) { if (groupRows.length) items.push({foot: true, rows: groupRows, gv: groupVal}); }
-  else items.push({foot: true, rows, gv: null});
+  if (gi >= 0) { if (groupRows.length) items.push(mkFoot(groupRows, groupVal)); }
+  else items.push(mkFoot(rows, null));
 
-  // 2) fusion verticale des colonnes « hiérarchiques » (rowspan) quand les valeurs sont identiques
-  //    sur des lignes consécutives (une ligne de sous-total interrompt la fusion)
-  items.forEach(it => { if (!it.foot) it.span = t.lead.map(() => 1); });
+  // unités insécables : la dernière ligne d'un groupe reste avec son sous-total
+  const units = [];
+  for (let i = 0; i < items.length; i++) {
+    if (!items[i].foot && items[i + 1] && items[i + 1].foot) { units.push({items: [items[i], items[i + 1]]}); i++; }
+    else units.push({items: [items[i]]});
+  }
+  return {t, items, units, head: headerHTML(t)};
+}
+
+/* HTML d'un morceau de tableau : fusion verticale (rowspan) des colonnes hiérarchiques,
+   recalculée pour chaque page afin que le libellé soit répété quand un groupe change de page */
+function chunkHTML(tm, items) {
+  const t = tm.t;
+  const hideIdx = t.lead.map((l, i) => l.hide ? i : -1).filter(i => i >= 0);
+  const spans = items.map(it => it.foot ? null : t.lead.map(() => 1));
   t.lead.forEach((l, i) => {
     if (!l.hide) return;
     const hi = hideIdx.filter(j => j <= i);
@@ -454,28 +459,24 @@ function tableHTML(rows, t, secVals) {
     items.forEach((it, k) => {
       if (it.foot) { start = null; return; }
       const same = start !== null && hi.every(j => it.e.lv[j] === items[start].e.lv[j]);
-      if (same) { items[start].span[i]++; it.span[i] = 0; }
-      else { start = k; }
+      if (same) { spans[start][i]++; spans[k][i] = 0; } else start = k;
     });
   });
-
-  // 3) HTML
   let html = '';
-  items.forEach(it => {
-    if (it.foot) { html += footRow(it.rows, it.gv); return; }
-    const agg = aggregate(it.e.rows, keys);
+  items.forEach((it, k) => {
+    if (it.foot) { html += '<tr class="ft"><td class="flab" colspan="' + t.lead.length + '">' + esc(it.label) + '</td>' + it.nums + '</tr>'; return; }
     let tds = '';
     t.lead.forEach((l, i) => {
-      const sp = it.span[i];
+      const sp = spans[k][i];
       if (sp === 0) return;
       tds += '<td class="' + (l.narrow ? 'narrow' : 'lab') + (sp > 1 ? ' merged' : '') + '"' + (sp > 1 ? ' rowspan="' + sp + '"' : '') + '>' + esc(it.e.lv[i]) + '</td>';
     });
-    html += '<tr>' + tds + numCells(agg) + '</tr>';
+    html += '<tr>' + tds + it.nums + '</tr>';
   });
-  return '<div class="tblwrap"><table class="rep t-' + t.theme + '">' + headerHTML(t) + '<tbody>' + html + '</tbody></table></div>';
+  return '<div class="tblwrap"><table class="rep t-' + t.theme + '">' + tm.head + '<tbody>' + html + '</tbody></table></div>';
 }
 
-function pageSheets(pd, rows, startIdx) {
+function pageSheets(pd, rows) {               // une « feuille logique » par section ; la pagination vient ensuite
   const keys = pd.sec;
   const groups = new Map();
   for (const r of rows) {
@@ -493,11 +494,60 @@ function pageSheets(pd, rows, startIdx) {
     const heads = g.sv.map((v, i) => v ? '<div' + (i === 0 && keys.length > 1 ? ' class="u"' : '') + '>' + esc(v) + '</div>' : '').join('');
     return {
       label: pd.title.replace(/^BILAN /, '').replace(/ DE L'AFFECTATION/, '') + (g.sv.filter(Boolean).length ? ' — ' + g.sv.filter(Boolean).join(' / ') : ''),
-      html: '<div class="titlebar">' + esc(pd.title) + ' - rentrée <span class="yr">' + esc(String(STATE.rentree)) + '</span></div>' +
-        (heads ? '<div class="heads">' + heads + '</div>' : '') +
-        pd.tables.map(t => tableHTML(g.rows, t, secVals)).join('')
+      hdr: '<div class="hdr"><div class="titlebar">' + esc(pd.title) + ' - rentrée <span class="yr">' + esc(String(STATE.rentree)) + '</span></div>' +
+        (heads ? '<div class="heads">' + heads + '</div>' : '') + '</div>',
+      tables: pd.tables.map(t => tableModel(g.rows, t, secVals))
     };
   });
+}
+
+/* Mesure (hors écran) la hauteur de l'en-tête de page, des en-têtes de tableau et de chaque ligne */
+function measure(sheets) {
+  const m = document.createElement('div');
+  m.className = 'measure';
+  document.body.appendChild(m);
+  m.innerHTML = sheets.map(sh => '<div>' + sh.hdr + sh.tables.map(tm => chunkHTML(tm, tm.items)).join('') + '</div>').join('');
+  sheets.forEach((sh, i) => {
+    const el = m.children[i];
+    sh.hdrH = el.querySelector('.hdr').getBoundingClientRect().height;
+    const tws = el.querySelectorAll('.tblwrap');
+    sh.tables.forEach((tm, j) => {
+      const tb = tws[j].querySelector('table');
+      tm.headH = tb.tHead.getBoundingClientRect().height;
+      const trs = tb.tBodies[0].rows;
+      tm.items.forEach((it, k) => { it.h = trs[k].getBoundingClientRect().height + 0.5; });
+      tm.units.forEach(u => { u.h = u.items.reduce((a, it) => a + it.h, 0); });
+    });
+  });
+  m.remove();
+}
+
+/* Répartit les lignes sur des pages A4 paysage. Sur chaque page : en-tête de page, libellés de section
+   et en-tête de tableau sont répétés ; le pied de page (numéro + service) est ajouté au rendu. */
+const MM = 96 / 25.4;
+function paginate(sheets) {
+  const cap = (209.5 - 2 * CONFIG.margeMm - 6) * MM - 10;     // hauteur utile (pied de 6 mm réservé)
+  const GAP = 7 * MM;
+  const pages = [];
+  sheets.forEach((sh, si) => {
+    let cur = null;
+    const newPage = () => { cur = {sheet: si, hdr: sh.hdr, frags: [], used: sh.hdrH}; pages.push(cur); };
+    newPage();
+    sh.tables.forEach(tm => {
+      let frag = null;
+      const startFrag = () => { cur.used += (cur.frags.length ? GAP : 0) + tm.headH; frag = {tm, items: []}; cur.frags.push(frag); };
+      tm.units.forEach(u => {
+        if (!frag) {
+          const gap = cur.frags.length ? GAP : 0;
+          if (cur.frags.length && cur.used + gap + tm.headH + u.h > cap) newPage();
+          startFrag();
+        } else if (cur.used + u.h > cap && frag.items.length) { newPage(); startFrag(); }
+        u.items.forEach(it => frag.items.push(it));
+        cur.used += u.h;
+      });
+    });
+  });
+  return pages;
 }
 
 /* ---------- 7. ÉTAT, RENDU ---------- */
@@ -509,24 +559,14 @@ const STATE = {
   pied: 'rectorat de Bordeaux SRAIOLDS'
 };
 
-/* Pied de page imprimé : numéro (la couverture compte pour la page 1) + libellé du service,
-   sauf sur la couverture et la 4e de couverture (pages nommées « cover » et « back »). */
-function applyFooter() {
-  const t = String(STATE.pied || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ');
-  const m = CONFIG.margeMm + 'mm';
-  const font = 'font-size:8pt;color:#333;font-family:Arial,Helvetica,sans-serif';
+function applyFooter() {                       // marges de page (variable CSS --m)
   let el = document.getElementById('footStyle');
   if (!el) { el = document.createElement('style'); el.id = 'footStyle'; document.head.appendChild(el); }
-  el.textContent =
-    ':root{--m:' + m + '}' +
-    '@page{margin:' + m + ';@bottom-center{content:counter(page);' + font + '}' +
-      '@bottom-right{content:' + (t ? '"' + t + '"' : 'none') + ';text-align:right;' + font + '}}' +
-    '@page cover{@bottom-center{content:none}@bottom-right{content:none}}' +
-    '@page back{@bottom-center{content:none}@bottom-right{content:none}}';
+  el.textContent = ':root{--m:' + CONFIG.margeMm + 'mm}';
 }
 
 function coverHTML() {
-  return '<section class="sheet first cover" id="s-cover">' +
+  return '<section class="page cover" id="s-cover">' +
     '<div class="chead"><img class="logo" alt="Académie de Bordeaux" src="' + CONFIG.logo + '">' +
     '<div class="year">Rentrée <span class="yr">' + esc(String(STATE.rentree)) + '</span></div></div>' +
     '<div class="cmid"><div class="banner">Repères statistiques de l’affectation</div>' +
@@ -538,7 +578,7 @@ function coverHTML() {
     '</section>';
 }
 function backHTML() {
-  return '<section class="sheet back" id="s-back">' +
+  return '<section class="page back" id="s-back">' +
     '<p>Responsable de la publication :<br><span class="bk-resp">' + esc(STATE.resp) + '</span><br>' +
     '<span class="bk-titre">' + esc(STATE.titre) + '</span></p>' +
     '<p>Conception et réalisation :<br><span class="bk-concep">' + esc(STATE.concep) + '</span></p>' +
@@ -547,6 +587,7 @@ function backHTML() {
 
 function render() {
   missing.clear();
+  applyFooter();
   const doc = document.getElementById('doc');
   const diag = [];
   let html = coverHTML();
@@ -556,22 +597,28 @@ function render() {
     html += '<div class="empty">Aucune ligne dans la table <b>' + esc(CONFIG.table) + '</b>.<br>La brochure se génère dès que des données sont disponibles.</div>';
   } else {
     const cls = ROWS.map(r => ({r, c: classify(r)}));
-    let n = 0;
-    const emptyPages = [];
-    PAGES.forEach((pd, pi) => {
+    const emptyPages = [], sheets = [];
+    PAGES.forEach(pd => {
       const rows = cls.filter(x => match(x.c.min, pd.crit.min) && match(x.c.pp, pd.crit.pp) && match(x.c.niv, pd.crit.niv)).map(x => x.r);
       if (!rows.length) { emptyPages.push(pd.title); return; }
-      pageSheets(pd, rows).forEach(s => {
-        const id = 's-' + (++n);
-        html += '<section class="sheet" id="' + id + '">' + s.html +
-          '<div class="pfoot" title="Aperçu : le numéro réel est calculé à l\'impression"><span class="pn">' + (n + 1) + '</span><span class="pt">' + esc(STATE.pied) + '</span></div></section>';
-        nav.push({id, label: n + '. ' + s.label});
-      });
+      pageSheets(pd, rows).forEach(s => sheets.push(s));
+    });
+    const n = sheets.length;
+    measure(sheets);
+    var pages = paginate(sheets);
+    let lastSheet = -1;
+    pages.forEach((pg, i) => {
+      const first = pg.sheet !== lastSheet; lastSheet = pg.sheet;
+      const id = first ? 's-' + (pg.sheet + 1) : '';
+      if (first) nav.push({id, label: (pg.sheet + 1) + '. ' + sheets[pg.sheet].label + ' (p. ' + (i + 2) + ')'});
+      html += '<section class="page"' + (id ? ' id="' + id + '"' : '') + '><div class="pbody">' + pg.hdr +
+        pg.frags.map(f => chunkHTML(f.tm, f.items)).join('') + '</div>' +
+        '<div class="pfoot"><span class="pn">' + (i + 2) + '</span><span class="pt">' + esc(STATE.pied) + '</span></div></section>';
     });
     // diagnostic
     const dist = {};
     cls.forEach(x => { const k = x.c.min + ' / ' + x.c.pp + ' / ' + x.c.niv; dist[k] = (dist[k] || 0) + 1; });
-    diag.push('<p><b>' + ROWS.length + '</b> lignes lues dans <code>' + esc(CONFIG.table) + '</code> — <b>' + n + '</b> feuilles générées.</p>');
+    diag.push('<p><b>' + ROWS.length + '</b> lignes lues dans <code>' + esc(CONFIG.table) + '</code> — <b>' + n + '</b> sections, <b>' + pages.length + '</b> pages (hors couvertures).</p>');
     diag.push('<p>Répartition détectée (ministère / public-privé / niveau) :</p><ul>' +
       Object.entries(dist).sort().map(([k, v]) => '<li>' + esc(k) + ' : ' + v + '</li>').join('') + '</ul>');
     const ppc = firstCol(CONFIG.colPublicPrive), nvc = firstCol(CONFIG.colNiveau), mnc = firstCol(CONFIG.colMinistere);
@@ -582,7 +629,6 @@ function render() {
   }
   html += backHTML();
   doc.innerHTML = html;
-  applyFooter();
 
   if (missing.size) diag.push('<p style="color:#b00020"><b>Colonnes du modèle introuvables dans la table</b> (cases laissées vides) :</p><ul>' +
     [...missing].sort().map(m => '<li><code>' + esc(m) + '</code></li>').join('') + '</ul>');
@@ -591,7 +637,7 @@ function render() {
   document.getElementById('diagBody').innerHTML = diag.join('');
   const st = document.getElementById('status');
   st.className = 'status' + (missing.size ? ' err' : '');
-  st.textContent = ROWS.length + ' lignes · ' + (nav.length - 1) + ' feuilles' + (missing.size ? ' · ' + missing.size + ' colonne(s) manquante(s)' : '');
+  st.textContent = ROWS.length + ' lignes · ' + doc.querySelectorAll('.page').length + ' pages' + (missing.size ? ' · ' + missing.size + ' colonne(s) manquante(s)' : '');
 
   const sel = document.getElementById('nav');
   sel.innerHTML = nav.map(x => '<option value="' + x.id + '">' + esc(x.label) + '</option>').join('') + '<option value="s-back">Dernière page</option>';
