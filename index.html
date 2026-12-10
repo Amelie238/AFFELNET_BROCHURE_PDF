@@ -164,7 +164,7 @@ const CONFIG = {
      ces trois colonnes sont donc recherchées automatiquement (voir classify()).
      Si besoin, forcer ici l'identifiant exact de la colonne. */
   colMinistere: 'LIB MINISTERE',
-  colPublicPrive: ['CODE PUBPRIV', 'CODE PUBPRI', 'CODE PUBP', 'PUBPRIV', 'PUBLIC PRIVE', 'STATUT'],
+  colPublicPrive: ['CODE PUB PR', 'CODE PUBPRIV', 'PUBPRIV'],   /* valeurs PU / PR (ou PUBLIC / PRIVE) */
   colNiveau: ['NIVEAU', 'LIB NIVEAU', 'NIVEAU FORMATION', 'TYPE FORMATION', 'TYPE AFFECTATION'],
   /* Format du taux d'attractivité : 'brut' (valeur de la colonne) ou 'pourcent' (×100 + %) */
   formatTxAttract: 'brut',
@@ -275,7 +275,7 @@ const L = {
   etab: {h: 'Etablissement', key: 'LIB ETAB', hide: true},
   etabNoHide: {h: 'Etablissement', key: 'LIB ETAB'},
   deptCode: {h: 'dept', key: 'CODE DEPT', narrow: true},
-  pubpriv: {h: 'sect', key: 'CODE PUBPRIV', narrow: true},
+  pubpriv: {h: 'sect', key: 'CODE PUB PR', narrow: true},
   secteur: {h: 'Secteur', key: 'SECTEUR'},
   secteurL: {h: 'secteur', key: 'SECTEUR'},
   formFil: {h: 'Formation', key: 'LIB FILIERE', hide: true},
